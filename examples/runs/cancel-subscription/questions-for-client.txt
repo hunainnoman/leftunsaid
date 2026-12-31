@@ -1,0 +1,25 @@
+Before we build "Customer subscription cancellation", 6 things need your decision:
+
+1. If a customer cancels and then wants to come back on a different plan before their paid month has ended, should they be allowed to do so right away?
+   A) A customer who has cancelled can resubscribe to any plan at any time, even while their already paid month is still running.
+   B) While the already paid month is still running, a customer who has cancelled can only resubscribe to the same plan, and must wait until that month ends to choose a different one.
+
+2. If a customer who cancelled comes back on a different plan before their paid month has ended, should the new plan start and be charged immediately, or only when the paid month ends?
+   A) The customer keeps their old plan until the paid month ends, pays nothing at the time of resubscribing, and the new plan starts and is first charged on the usual billing date.
+   B) The new plan starts straight away with a full month's charge and a new billing date, and the customer is refunded for the unused part of the old plan's month.
+
+3. When a customer cancels partway through a paid month, when should they lose access?
+   A) A customer who cancels must keep access to their plan until the end of the month they have already paid for.
+   B) A customer who cancels must lose access to their plan the moment they cancel.
+
+4. Should a customer who cancels partway through a month get money back for the unused days?
+   A) Cancelling must not return any money for the remainder of the month already paid for.
+   B) Cancelling must immediately refund the customer for the unused share of the month already paid for.
+
+5. If a customer cancels and then returns to the same plan within the month they already paid for, when should they next be charged?
+   A) Resubscribing to the same plan before the paid month ends must cost nothing at that moment and must keep the original billing date.
+   B) Resubscribing to the same plan before the paid month ends must charge the full monthly price immediately and start a new billing month from that day.
+
+6. What should happen when a customer with an active subscription asks to subscribe to a different plan?
+   A) A customer whose subscription is active and not cancelled must be refused when they ask for a different plan, and their current plan must continue unchanged.
+   B) A customer whose subscription is active must be able to choose a different plan, which starts and is charged from their next billing date.

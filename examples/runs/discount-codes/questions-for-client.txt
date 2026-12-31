@@ -1,0 +1,49 @@
+Before we build "Discount codes at checkout", 12 things need your decision:
+
+1. If a code on an order expires or runs out before the customer pays, should the payment be stopped so they can review the new price, or go through at the higher price?
+   A) If a code on the order is no longer valid at payment, the code is removed and no money is taken until the customer pays again at the updated total.
+   B) If a code on the order is no longer valid at payment, the code is dropped and the payment goes through immediately at the price without that discount.
+
+2. When an order has both a fixed amount code and a percentage code, should they be applied in the order the customer entered them, or always percentage first?
+   A) Codes are applied in the sequence the customer entered them, each working on what is left after the previous one, so the entry sequence can change the price.
+   B) Percentage codes are always applied before fixed amount codes, whatever sequence the customer entered them in.
+
+3. When an order is refunded, should the discount code use it consumed become available again?
+   A) When an order is refunded, each discount code use it consumed must be returned and stop counting towards the code's usage limit.
+   B) Once a discount code has been used on a paid order, that use must keep counting towards the limit even if the order is later refunded.
+
+4. Is a code's usage limit a total across all customers, or a limit for each customer?
+   A) A code's usage limit must be a single total shared by all customers.
+   B) A code's usage limit must apply to each customer separately, so one customer's uses do not reduce another's.
+
+5. May the same customer use the same discount code on more than one order?
+   A) A customer must be able to use the same code on any number of separate orders while the code is still valid and within its overall limit.
+   B) A customer must be able to use each code on only one paid order, even if the code is still valid for others.
+
+6. When two percentage codes are on one order, should each be worked out on the original price or on what is left after the other?
+   A) When several percentage codes are on an order, each must be calculated on the amount left after the previous percentage discount.
+   B) When several percentage codes are on an order, each must be calculated on the full original price and the discounts added together.
+
+7. If a code expires while an order is still unpaid, should the order stop counting that discount straight away, or keep it until the customer tries to pay?
+   A) An unpaid order keeps showing and counting a discount after its code has expired, until the customer tries to pay.
+   B) An unpaid order stops showing and counting a discount as soon as its code expires, so the total always reflects only valid codes.
+
+8. Should a customer be able to add another code when it would not lower the price of their order any further?
+   A) A code is refused if adding it would not lower the order's total any further.
+   B) A valid code can be added even if the order's total does not go down as a result.
+
+9. If a new code would make a code already on the order pointless, such as a 100% off code added after a fixed amount code, should the new code be accepted?
+   A) A valid code that lowers the total is accepted even if it leaves a code already on the order with nothing useful to add.
+   B) A code is refused if adding it would leave any code already on the order taking nothing off.
+
+10. Should a limited code be held for a customer when they enter it, or only counted as used when they pay?
+   A) A code use must count towards the limit only when the order is paid, so entering a code on an unpaid order reserves nothing.
+   B) A code use must count towards the limit as soon as the code is entered on an order, so the customer's discount is held while they check out.
+
+11. Should marketing be able to create a code whose expiry date has already passed?
+   A) A new code is refused if its expiry date is not in the future.
+   B) A new code can be created with an expiry date in the past, and customers simply cannot use it.
+
+12. Should a code be shown on orders exactly as marketing wrote it, or always in capital letters?
+   A) Orders show each code with the same capital and small letters marketing used when creating it.
+   B) Orders show every code in capital letters, however marketing typed it when creating it.

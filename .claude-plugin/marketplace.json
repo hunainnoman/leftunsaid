@@ -1,0 +1,8 @@
+{
+  "name": "leftunsaid",
+  "description": "Finds what your ticket left unsaid before anyone builds it.",
+  "owner": { "name": "leftunsaid contributors" },
+  "plugins": [
+    { "name": "leftunsaid", "source": "./", "description": "Finds the decisions a ticket never made, by building it several times and comparing what happens." }
+  ]
+}

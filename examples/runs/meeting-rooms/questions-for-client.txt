@@ -1,0 +1,57 @@
+Before we build "Meeting room booking", 14 things need your decision:
+
+1. How long after the start time should an unattended room be held before it is released?
+   A) A booking must be released if nobody has turned up within 15 minutes of its start time.
+   B) A booking must be released only if nobody has turned up within 30 minutes of its start time.
+
+2. Does any staff member turning up keep the booking, or must it be the person who booked?
+   A) A booking must be kept if any staff member turns up at the room, even if they did not make the booking.
+   B) A booking must be kept only if the person who made it turns up at the room.
+
+3. Should there be a limit on how long a single booking can last, such as 8 hours?
+   A) Staff can book a room for any length of time, as long as it is free.
+   B) A single booking can last at most 8 hours, and longer requests are refused.
+
+4. If someone who booked neither slot turns up during one meeting, shortly before the next booking starts, should their arrival also count as someone turning up for that next booking?
+   A) When someone who booked neither slot arrives during a meeting, their arrival counts only for that meeting, and the next booking is released if nobody turns up for it.
+   B) An arrival shortly before the next booking starts counts for that booking as well as for the meeting in progress.
+
+5. If the person with the next booking arrives early while nobody has turned up for the current one, should their arrival keep the current booking alive?
+   A) Someone arriving early for their own booking counts only for that booking, so the current one is still released if nobody turns up for it.
+   B) Anyone arriving at the room while a booking is under way keeps that booking, even if they are there for the next one.
+
+6. How long before the start time can someone arrive and still have it count as turning up for the booking?
+   A) An arrival counts towards a booking if it is recorded no more than 15 minutes before the start time.
+   B) An arrival counts towards a booking if it is recorded no more than 10 minutes before the start time, and anything earlier is refused.
+
+7. Should staff be able to book a room with a start time that has only just passed, and if so, by how many minutes?
+   A) A booking must start now or later, and any start time that has already passed is refused.
+   B) A booking is accepted if its start time passed only a short, agreed number of minutes ago.
+
+8. Should there be a limit on how far in advance a room can be booked, such as one year?
+   A) Staff can book a room for any future date, however far ahead.
+   B) Staff can book a room no more than one year ahead, and later dates are refused.
+
+9. When someone turns up at a room that has no active booking to check in to, should their arrival be recorded or refused?
+   A) An arrival is refused, with an explanation, when the room has no active booking it could count towards.
+   B) An arrival is always recorded, even when the room has no active booking.
+
+10. Can one person hold bookings for different rooms at the same time?
+   A) A staff member must be able to book different rooms for the same or overlapping times.
+   B) A staff member must be refused a booking that overlaps another booking they already hold in any room.
+
+11. If someone arrives at the exact moment the no-show waiting time runs out, should they keep the room?
+   A) An arrival at the exact moment the waiting time ends still counts, and the booking keeps the room.
+   B) The booking is released at the exact moment the waiting time ends, so an arrival at that moment does not save it.
+
+12. When someone cancels partway through a meeting they attended, should the time already used stay on record as booked?
+   A) Cancelling a meeting in progress removes the room's reservation for the entire period, including the time already used.
+   B) Cancelling a meeting in progress frees the remaining time, while the time already used stays on record as booked.
+
+13. Once a meeting is under way and its booking is confirmed, should people who join late still be able to record their arrival?
+   A) Anyone can record their arrival at any point until an attended meeting ends.
+   B) Arrivals can be recorded only within a short window around the start time, and later ones are refused.
+
+14. If a booking is shorter than the no-show waiting time and nobody turns up, should it be released when it ends or only once the full waiting time has passed?
+   A) An unattended booking is released only once the full waiting time has passed, even if the booking has already ended.
+   B) An unattended booking is released when the waiting time runs out or when the booking ends, whichever comes first.

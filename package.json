@@ -1,0 +1,41 @@
+{
+  "name": "leftunsaid",
+  "version": "0.2.0",
+  "description": "Finds what your ticket left unsaid before anyone builds it. A Claude Code plugin and command line tool.",
+  "type": "module",
+  "bin": {
+    "leftunsaid": "bin/leftunsaid.js"
+  },
+  "files": [
+    ".claude-plugin",
+    "skills",
+    "bin",
+    "src",
+    "examples/runs",
+    "examples/tickets",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=4 \"test/*.test.js\"",
+    "demo": "node bin/leftunsaid.js demo"
+  },
+  "keywords": [
+    "claude-code",
+    "claude-code-plugin",
+    "ai",
+    "requirements",
+    "specification",
+    "ambiguity",
+    "claude",
+    "llm",
+    "agents",
+    "testing",
+    "cli"
+  ],
+  "repository": { "type": "git", "url": "git+https://github.com/hunainnoman/leftunsaid.git" },
+  "license": "MIT"
+}

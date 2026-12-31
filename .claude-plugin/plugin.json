@@ -1,0 +1,10 @@
+{
+  "name": "leftunsaid",
+  "version": "0.2.0",
+  "description": "Finds what your ticket left unsaid before anyone builds it. Several AIs build the ticket separately, their behaviour is compared by running it, and you get the decisions nobody made.",
+  "author": { "name": "leftunsaid contributors" },
+  "homepage": "https://github.com/hunainnoman/leftunsaid",
+  "repository": "https://github.com/hunainnoman/leftunsaid",
+  "license": "MIT",
+  "keywords": ["requirements", "tickets", "specification", "ambiguity", "testing"]
+}
