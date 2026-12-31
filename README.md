@@ -114,11 +114,6 @@ Each ticket took 14 to 15 AI calls and about two minutes, worth roughly $1 to $2
 - Your ticket is sent to the AI models you choose.
 - Generated code runs in a separate Node process with no file or process permissions, inside an isolated context with time limits. That is solid protection against accidents, not a guarantee against hostile code, so don't feed it tickets from people you don't trust.
 
-## Related work
-
-- [SpecFork](https://github.com/maestrosatyam/SpecFork) is the closest project, and works on the same principle for single functions, with support for many model providers. leftunsaid works on whole tickets with state, time and several users, builds and runs the alternative to every shared guess, and lives inside Claude Code.
-- [ClarifyGPT](https://arxiv.org/abs/2310.10996) is the research that showed comparing generated solutions can reveal unclear requirements.
-
 ## Contributing
 
 `npm test` runs everything in a few seconds without calling an AI. See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
