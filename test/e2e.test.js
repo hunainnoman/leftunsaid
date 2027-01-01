@@ -25,7 +25,8 @@ function sh(cwd, args, { input = '' } = {}) {
 const cli = (cwd, ...args) => sh(cwd, [BIN, ...args]);
 const withAi = (...modes) => ['--planner', AI, '--agents', modes.map((m) => `${AI} ${m}`).join(',')];
 function workspace(t) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'left unsaid '));
+  // The real path: on macOS the temp folder is a link, and the command reports where files really are.
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'left unsaid ')));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   fs.writeFileSync(path.join(dir, 'ticket.md'), '# Cancel\n\nCustomers can cancel.\n');
   return dir;
