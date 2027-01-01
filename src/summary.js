@@ -11,9 +11,11 @@ export function summary(run, dir) {
       const s = run.splits.find((x) => x.id === q.primary);
       return {
         id: q.id, severity: q.severity, question: q.question, why: q.whyItMatters, sameGuess: Boolean(q.unanimous),
-        options: s.groups.map((g) => ({ key: g.key, ...q.options[g.key], chosenBy: g.versions.filter((v) => /^V/.test(v)).length })),
+        ...(q.earlier ? { conflictsWith: q.earlier } : {}),
+        options: !s ? Object.entries(q.options).map(([key, x]) => ({ key, ...x })) : s.groups.map((g) => ({ key: g.key, ...q.options[g.key], chosenBy: g.versions.filter((v) => /^V/.test(v)).length })),
       };
     }),
+    earlierDecisions: run.earlier ?? [],
     alsoWorthConfirming: run.sharedAssumptions.map((a) => a.ask),
     interfaceAssumptions: run.contract.forcedAssumptions,
   };
@@ -21,6 +23,7 @@ export function summary(run, dir) {
     out.answers = Object.fromEntries(Object.entries(run.answers).map(([id, a]) => [id, a.choice ?? a.custom]));
     out.ticket = path.join(dir, 'ticket.tightened.md');
     out.tests = path.join(dir, 'decisions.test.mjs');
+    if (run.saved) out.savedTo = path.resolve(dir, run.decisionsFile);
   }
   if (run.verification) {
     const v = run.verification;

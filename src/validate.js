@@ -1,3 +1,5 @@
+import { redact } from './llm.js';
+
 const isStr = (s) => typeof s === 'string' && s.trim() !== '';
 const isObj = (o) => o !== null && typeof o === 'object' && !Array.isArray(o);
 
@@ -84,6 +86,25 @@ export const checkAssumptions = (contract) => (r) => {
     p.push(...scenarioProblems(a?.scenario, contract));
     return p.map((m) => `assumption ${i + 1}: ${m}`);
   });
+};
+
+const loose = (s) => s.replace(/\s+/g, ' ').trim().toLowerCase();
+
+/** A conflict has to quote the ticket, so a model cannot invent one. */
+export const checkRecall = (ticket, decisions) => (r) => {
+  if (!Array.isArray(r?.applies) || !Array.isArray(r?.conflicts)) return ['"applies" and "conflicts" must be arrays'];
+  const p = [], ids = new Set(decisions.map((d) => d.id)), seen = new Set();
+  if (r.feature != null && !decisions.some((d) => d.feature === r.feature)) p.push(`feature "${r.feature}" is not one of the existing features; use null`);
+  for (const id of [...r.applies, ...r.conflicts.map((c) => c?.id)]) {
+    if (!ids.has(id)) p.push(`unknown decision "${id}"`);
+    if (seen.has(id)) p.push(`${id} is listed twice`);
+    seen.add(id);
+  }
+  for (const c of r.conflicts) {
+    for (const k of ['ticketSays', 'newRule', 'title', 'question', 'whyItMatters']) if (!isStr(c?.[k])) p.push(`${c?.id}: ${k} is missing`);
+    if (isStr(c?.ticketSays) && !loose(redact(ticket)).includes(loose(c.ticketSays))) p.push(`${c.id}: ticketSays must be copied word for word from the ticket`);
+  }
+  return p;
 };
 
 export const checkVerdicts = (ids) => (r) => {

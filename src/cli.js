@@ -8,6 +8,7 @@ import { createClient, findClaude } from './llm.js';
 import { analyse, buildVersions, execute, reviewSuspects } from './pipeline.js';
 import { agreement, findSplits } from './compare.js';
 import { buildLocks, checkLock, clientMessage, parseAnswers, suspectLocks, testFile, tightenedTicket } from './lock.js';
+import { DECISIONS_FILE, readDecisions, save, undo } from './decisions.js';
 import { renderReport } from './report.js';
 import { summary } from './summary.js';
 
@@ -36,6 +37,9 @@ const HELP = `
                         any Claude model, or cmd:<command reading stdin>
     --planner <agent>   who designs scenarios and writes questions (default opus)
     --out <dir>         where the run is saved (default .leftunsaid/<name>)
+    --decisions <file>  where answers are kept for the next ticket
+                        (default ${DECISIONS_FILE} in this folder)
+    --no-save           resolve without adding the answers to that file
     --fail-on <level>   exit 1 on open questions at high|medium|low or above
     --answers-file <f>  answers as JSON: {"Q1":"A","Q2":"your own rule"}
     --json              print a short JSON summary (progress goes to stderr)
@@ -51,6 +55,16 @@ function loadRun(dir) {
   if (!fs.existsSync(f)) throw new Error(`no run found at ${dir}`);
   return { dir: path.dirname(f), run: JSON.parse(fs.readFileSync(f, 'utf8')) };
 }
+
+const readText = (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '');
+
+/** The run remembers its decisions file, so resolve finds the same one from any folder. */
+function decisionsPath(o, dir, run) {
+  if (o.decisions) return path.resolve(o.decisions);
+  const known = run?.decisionsFile && path.resolve(dir, run.decisionsFile);
+  return known && fs.existsSync(path.dirname(known)) ? known : path.resolve(DECISIONS_FILE);
+}
+const relativeTo = (dir, file) => path.relative(dir, file).replaceAll('\\', '/');
 
 function openFile(file) {
   const [cmd, args] = process.platform === 'win32' ? ['explorer.exe', [file]] : process.platform === 'darwin' ? ['open', [file]] : ['xdg-open', [file]];
@@ -83,8 +97,24 @@ function chooseRunDir(out, name, ticket) {
 const pct = (a) => (a.ratio === null ? 'n/a' : `${Math.round(a.ratio * 100)}%`);
 
 function printRun(run) {
-  const asks = run.questions.filter((q) => q.kind === 'ambiguity');
-  const bugs = run.questions.length - asks.length;
+  const asks = run.questions.filter((q) => q.kind === 'ambiguity' && !q.earlier), clashes = run.questions.filter((q) => q.earlier);
+  const bugs = run.questions.length - asks.length - clashes.length;
+  const earlier = run.earlier ?? [];
+  if (earlier.length) {
+    say();
+    say(c('bold', `${earlier.length} earlier decision${earlier.length === 1 ? '' : 's'} already settled part of this ticket`));
+    for (const d of earlier) say(c('dim', `    ${d.title || d.rule}  (${d.feature})`));
+  }
+  if (clashes.length) {
+    say();
+    say(c('bold', `${clashes.length} earlier decision${clashes.length === 1 ? ' conflicts' : 's conflict'} with this ticket`));
+    for (const q of clashes) {
+      say();
+      say(`${c('bold', q.id)}  ${q.question}`);
+      say(c('dim', `    The ticket says: "${q.earlier.ticketSays}"`));
+      for (const [k, x] of Object.entries(q.options)) say(`    ${k}  ${x.label}: ${x.rule}`);
+    }
+  }
   say();
   say(c('bold', `${run.versions.filter((v) => !v.error).length} working versions. ${asks.length} thing${asks.length === 1 ? '' : 's'} the ticket never decided.`));
   const silent = asks.filter((q) => q.unanimous).length;
@@ -105,6 +135,10 @@ async function analyseCommand(arg, o) {
   const agents = splitAgents(o.agents ?? DEFAULT_AGENTS);
   if (agents.length < 2) throw new Error('at least 2 agents are needed to disagree');
   const dir = chooseRunDir(o.out, name, text);
+  // Checking the same ticket again starts from the decisions it started from before, not from its own answers.
+  const before = readText(path.join(dir, 'ticket.md')) === text && fs.existsSync(path.join(dir, 'run.json')) ? loadRun(dir).run.saved : undefined;
+  const decisionsFile = decisionsPath(o);
+  const decisions = readDecisions(undo(readText(decisionsFile), before));
   fs.mkdirSync(dir, { recursive: true });
   write(dir, 'ticket.md', text);
   const client = createClient({ cacheDir: path.join(dir, 'cache') });
@@ -112,12 +146,14 @@ async function analyseCommand(arg, o) {
   const t0 = Date.now();
   log();
   const run = await analyse({
-    ticket: text, agents, planner: o.planner ?? 'opus', client,
+    ticket: text, decisions, agents, planner: o.planner ?? 'opus', client,
     onEvent: (e) => {
       if (e.type === 'stage') log(`${c('cyan', '›')} ${e.name}`);
       if (e.type === 'build:done') log(`    ${e.id} ${c('dim', e.agent)} ${e.error ? c('red', `failed: ${e.error.slice(0, 120)}`) : 'works'}`);
     },
   });
+  run.decisionsFile = relativeTo(dir, decisionsFile);
+  if (before) run.saved = before;
   run.stats = { ...client.stats, seconds: Math.round((Date.now() - t0) / 1000) };
   for (const v of run.versions) if (v.code) { fs.mkdirSync(path.join(dir, 'versions'), { recursive: true }); write(path.join(dir, 'versions'), `${v.id}.js`, `${v.code}\n`); }
   write(dir, 'questions-for-client.txt', clientMessage(run));
@@ -164,19 +200,30 @@ async function resolveCommand(target, o) {
   const locks = buildLocks(run, answers);
   run.answers = answers;
   delete run.verification;
+  const decisionsFile = decisionsPath(o, dir, run);
+  if (o.save) {
+    const result = save(readText(decisionsFile), run, answers);
+    if (result.saved.added.length || result.saved.replaced.length || run.saved) fs.writeFileSync(decisionsFile, result.text);
+    run.saved = result.saved;
+    run.decisionsFile = relativeTo(dir, decisionsFile);
+  }
   const ticketFile = write(dir, 'ticket.tightened.md', tightenedTicket(run, answers));
   const testsFile = write(dir, 'decisions.test.mjs', testFile(run, locks));
   saveRun(dir, run);
   if (o.json) { printJson(run, dir); return 0; }
   const working = run.versions.filter((v) => !v.error);
-  const survivors = working.filter((v) => locks.every((l) => checkLock(l, run.traces[v.id][l.scenarioId], run.contract)));
+  const kept = run.questions.filter((q) => q.earlier && answers[q.id]?.choice === 'A').map((q) => q.id);
+  const unseen = kept.length || Object.values(answers).some((a) => a.custom);
+  const survivors = unseen ? [] : working.filter((v) => locks.every((l) => checkLock(l, run.traces[v.id][l.scenarioId], run.contract)));
   const custom = Object.entries(answers).filter(([, a]) => a.custom).map(([id]) => id);
   say();
   say(`${c('bold', String(Object.keys(answers).length))} answers locked in with ${locks.length} checks.`);
   say(survivors.length ? `${survivors.map((v) => v.id).join(', ')} already match${survivors.length === 1 ? 'es' : ''} everything you chose.` : `None of the ${working.length} versions guessed everything you wanted.`);
   if (custom.length) say(c('yellow', `${custom.join(', ')}: your own wording is in the ticket, but no version behaved that way, so there is no recorded result to test against.`));
+  if (kept.length) say(c('yellow', `${kept.join(', ')}: the earlier decision stands. The versions followed the ticket instead, so run verify to see it applied.`));
   say(`Ticket   ${ticketFile}`);
   say(`Tests    ${testsFile}`);
+  if (o.save) say(`Saved    ${decisionsFile} (read before the next ticket, so commit it)`);
   say(`Prove it leftunsaid verify "${target}"`);
   if (locks.length) say(c('dim', 'Answers can affect each other. verify also finds and updates any test this makes out of date.'));
   say();
@@ -261,6 +308,7 @@ export async function main(argv) {
     args: argv, allowPositionals: true, allowNegative: true,
     options: {
       agents: { type: 'string' }, planner: { type: 'string' }, out: { type: 'string' }, answers: { type: 'string' }, 'answers-file': { type: 'string' },
+      decisions: { type: 'string' }, save: { type: 'boolean', default: true },
       'fail-on': { type: 'string' }, json: { type: 'boolean' }, open: { type: 'boolean', default: true },
       help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' },
     },

@@ -67,6 +67,40 @@ test('ticket to questions to decisions to proof', async (t) => {
   assert.match(shown.out, /2 things the ticket never decided/);
 });
 
+test('the next ticket starts from the answers, and only a clash is asked', async (t) => {
+  const cwd = workspace(t), ai = withAi('keeps', 'keeps', 'cuts'), file = path.join(cwd, 'leftunsaid.decisions.md');
+  const json = async (...args) => { const r = await cli(cwd, ...args, '--json'); assert.equal(r.code, 0, r.err); return JSON.parse(r.out); };
+  const first = await json('ticket.md', ...ai);
+  assert.deepEqual(first.earlierDecisions, []);
+  await json('resolve', first.run, '--answers', 'Q1=B,Q2=B', '--no-save');
+  assert.equal(fs.existsSync(file), false, '--no-save leaves the project alone');
+  assert.equal((await json('resolve', first.run, '--answers', 'Q1=B,Q2=B')).savedTo, file);
+  const saved = read(file);
+  assert.match(saved, /## Cancel[\s\S]*- \*\*Refund on cancelling:\*\* Cancelling refunds 500\.\n- \*\*Access after cancelling:\*\* Access ends at once\./);
+  assert.match((await cli(cwd, 'ticket.md', ...ai)).out, /0 AI calls/, 'checking the same ticket again does not start from its own answers');
+  await json('resolve', first.run, '--answers', 'Q1=B,Q2=B');
+  assert.equal(read(file), saved, 'and answering again does not add the rules twice');
+
+  fs.writeFileSync(path.join(cwd, 'next.md'), 'Cancelling from the app. Give no refund.');
+  const next = await json('next.md', ...ai);
+  assert.deepEqual(next.earlierDecisions.map((d) => d.rule), ['Access ends at once.']);
+  assert.deepEqual(next.questions.map((q) => [q.id, q.conflictsWith?.rule, q.options.map((o) => o.key)]), [['Q1', 'Cancelling refunds 500.', ['A', 'B']]], 'access is settled, so only the clash is left');
+  new vm.Script(read(next.report).match(/<script>([\s\S]*)<\/script>/)[1]);
+  assert.match((await cli(cwd, 'show', next.run)).out, /1 earlier decision conflicts[\s\S]*The ticket says: "give {2}no refund"/);
+  assert.equal((await cli(cwd, 'next.md', ...ai, '--fail-on', 'high')).code, 1, 'an open clash stops a pipeline');
+
+  const keep = await json('resolve', next.run, '--answers', 'Q1=A');
+  assert.equal(read(file), saved, 'keeping the decision changes nothing');
+  assert.match(read(keep.ticket), /## Decided earlier[\s\S]*Access ends at once[\s\S]*## Decisions[\s\S]*Cancelling refunds 500\. This overrides/);
+  const proof = (await json('verify', next.run)).verification;
+  assert.equal(proof.sameBehaviour.after, 1);
+
+  await json('resolve', next.run, '--answers', 'Q1=B');
+  assert.equal(read(file), saved.replace('Cancelling refunds 500.', 'Cancelling never refunds.'), 'changing it rewrites that one line');
+  await json('resolve', next.run, '--answers', 'Q1=A');
+  assert.equal(read(file), saved, 'and can be taken back');
+});
+
 test('a broken builder is left out, and too few builders is a clear error', async (t) => {
   const cwd = workspace(t);
   const [ok, bad] = await Promise.all([

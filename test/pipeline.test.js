@@ -51,6 +51,19 @@ test('a shared guess is only a question if a challenger proves it by running', a
   const [lock] = buildLocks(run, parseAnswers(`${silent[0].id}=B`, run.questions));
   assert.deepEqual(lock.expect, [{ path: ['access'], value: false }]);
 });
+test('builders get the settled rules, with a clashing one as the ticket now has it', async () => {
+  const seen = {};
+  const decisions = ['Members only.', 'Starts at once, and is refunded.', 'Rooms close at 9.'].map((rule, i) => ({ id: `D${i + 1}`, feature: 'Cancel', title: `Rule ${i + 1}`, rule }));
+  const client = createClient({ transport: async (agent, prompt, slot) => {
+    seen[slot] = prompt;
+    return { text: slot.startsWith('recall') ? JSON.stringify({ feature: 'Cancel', applies: ['D1'], conflicts: [{ id: 'D2', ticketSays: 'no refund', newRule: 'Starts at once, and is never refunded.', title: 't', question: 'q', whyItMatters: 'w' }] }) : reply(agent, prompt, slot) };
+  } });
+  const run = await analyse({ ticket: 'Let users cancel, no refund', decisions, agents: ['a', 'a', 'b', 'b'], planner: 'p', client });
+  assert.match(seen.V1, /no refund\n\n## Decided earlier\n\n- \*\*Rule 1:\*\* Members only\.\n- \*\*Rule 2:\*\* Starts at once, and is never refunded\.\n/);
+  assert.doesNotMatch(seen.V1, /is refunded|Rooms close/);
+  assert.deepEqual([run.ticket, run.earlier.map((d) => d.rule)], ['Let users cancel, no refund', ['Members only.']]);
+  assert.deepEqual([run.questions[0].earlier.rule, run.questions[0].options.B.rule], ['Starts at once, and is refunded.', 'Starts at once, and is never refunded.']);
+});
 test('a second identical run costs nothing', async () => {
   const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), 'leftunsaid-'));
   await go(fake({ cacheDir }));

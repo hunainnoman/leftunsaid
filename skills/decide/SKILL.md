@@ -21,6 +21,8 @@ Write `<run>/answers.json`, for example `{"Q1": "A", "Q2": "Keep access for 7 da
 
 `leftunsaid resolve "<run>" --answers-file "<run>/answers.json" --json`
 
+This also saves the answers in the project's `leftunsaid.decisions.md` (`savedTo`), which is read before the next ticket is checked. Tell the user, and suggest committing it. If they say the answers are provisional or should not be kept, add `--no-save`. Answering again later updates the same lines.
+
 ## 2. Offer to prove it
 
 Answers can affect each other, so the generated tests are only dependable after this step. Offer it, noting that it rebuilds every version and takes another minute or two. If they agree, or already asked for it, run it in the background and wait to be notified:
@@ -33,4 +35,4 @@ Report `sameBehaviour` and `decisionsFollowed` before and after exactly as given
 
 Show the decisions and give the path of the tightened ticket. If the ticket came from a file or an issue, offer to update it, and do so only after a yes. Mention `interfaceAssumptions` that look doubtful for this project.
 
-If the user then wants it built, build from the tightened ticket in the project's own style. The tests in `decisions.test.mjs` call a small `createSystem` adapter: write that adapter over the real code, or port the cases to the project's language and test framework. Answers in the user's own words have no generated test, and a test listed in `updatedTests` may no longer cover its decision: write those tests yourself. Never change an expected value to make a test pass. If one looks wrong, ask.
+If the user then wants it built, build from the tightened ticket in the project's own style. The tests in `decisions.test.mjs` call a small `createSystem` adapter: write that adapter over the real code, or port the cases to the project's language and test framework. Answers in the user's own words, and answers to a conflict with an earlier decision, have no generated test, and a test listed in `updatedTests` may no longer cover its decision: write those tests yourself. Never change an expected value to make a test pass. If one looks wrong, ask.

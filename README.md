@@ -31,8 +31,26 @@ You can also paste the ticket text, or just ask *"what's missing from this ticke
 2. Builds and compares the versions in the background
 3. Asks you the open questions in plain language. It never answers them for you
 4. Writes the tightened ticket and tests, and can prove that the gaps are closed
+5. Remembers the answers, so the next ticket [starts from them](#it-remembers-your-answers)
 
 It uses your existing Claude login, with no API key. You need Node 22.13 or newer.
+
+## It remembers your answers
+
+Every answer is saved in `leftunsaid.decisions.md` in your project, grouped by feature:
+
+```markdown
+## Customer subscription cancellation
+
+- **Access after cancelling:** A customer who cancels must lose access to their plan the moment they cancel.
+- **Refund for the unused month:** Cancelling must immediately refund the customer for the unused share of the month already paid for.
+```
+
+The next ticket starts from the rules that matter to it, so settled questions aren't asked again. If a ticket contradicts one, you're asked whether to keep the earlier decision or change it, with both wordings side by side.
+
+It's an ordinary file. Commit it, review it in pull requests and edit it by hand. Changing an answer updates its line, and your own edits are left alone.
+
+An AI decides which saved rules matter and spots the contradictions. It has to quote the ticket's exact words, but this is reading, not a result proven by running code. If it misses a rule, you may be asked about it again.
 
 ## What we found
 
@@ -72,6 +90,7 @@ It has no dependencies. From a clone, run `npm link` once to get the `leftunsaid
 leftunsaid ticket.md                                  # or "ticket text", or - for stdin
 leftunsaid resolve .leftunsaid/ticket                  # answer in the terminal
 leftunsaid resolve .leftunsaid/ticket --answers "Q1=A,Q2=B,Q3=Keep access for 7 days"
+leftunsaid resolve .leftunsaid/ticket --no-save        # don't remember these answers
 leftunsaid verify .leftunsaid/ticket                   # rebuild and measure again
 leftunsaid show .leftunsaid/ticket                    # print a saved run
 leftunsaid demo                                       # a recorded run, no AI needed
@@ -88,7 +107,7 @@ Each run folder contains:
 | `decisions.test.mjs` | Tests for the decisions; connect them to your code with a small adapter |
 | `versions/` | The code each AI wrote |
 
-`--fail-on high` exits with code 1 while high-impact questions are open, so it can guard a pipeline. `--json` prints a short summary, and `run.json` holds everything.
+`--fail-on high` exits with code 1 while high-impact questions are open, so it can guard a pipeline. `--json` prints a short summary, and `run.json` holds everything. `--decisions <file>` keeps the answers somewhere else, for example one file per package.
 
 ### When answers affect each other
 
@@ -104,14 +123,14 @@ leftunsaid ticket.md --agents "opus,sonnet,cmd:your-ai-cli --flags"
 
 ## Cost
 
-Each ticket took 14 to 15 AI calls and about two minutes, worth roughly $1 to $2 at API list prices. `verify` adds five or six calls. Everything is cached, so repeating a run is free. Use it on tickets where a wrong guess is expensive, not on every small fix.
+Each ticket took 14 to 15 AI calls and about two minutes, worth roughly $1 to $2 at API list prices. `verify` adds five or six calls. Once you have saved decisions, each check makes one more. Everything is cached, so repeating a run is free. Use it on tickets where a wrong guess is expensive, not on every small fix.
 
 ## Limits
 
 - It suits **business rules**: billing, permissions, bookings, workflows. It doesn't judge visual design, performance or integrations.
 - It can miss things. If no situation touches a gap and no challenge targets it, you won't hear about it.
 - The common interface makes some assumptions of its own. The report lists them.
-- Your ticket is sent to the AI models you choose.
+- Your ticket and your saved decisions are sent to the AI models you choose.
 - Generated code runs in a separate Node process with no file or process permissions, inside an isolated context with time limits. That is solid protection against accidents, not a guarantee against hostile code, so don't feed it tickets from people you don't trust.
 
 ## Contributing

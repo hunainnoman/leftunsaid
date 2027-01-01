@@ -29,8 +29,8 @@ const partition = (s) => s.groups.map((g) => [...g.versions].sort().join('+')).s
 export function buildLocks(run, answers) {
   const locks = [];
   for (const [id, a] of Object.entries(answers)) {
-    if (!a.choice) continue;
     const q = run.questions.find((x) => x.id === id);
+    if (!a.choice || q.earlier) continue;
     const primary = run.splits.find((s) => s.id === q.primary);
     const camp = [...primary.groups.find((g) => g.key === a.choice).versions].sort().join('+');
     for (const s of run.splits.filter((x) => q.splits.includes(x.id) && (x.id === q.primary || partition(x) === partition(primary)))) {
@@ -54,13 +54,15 @@ export function checkLock(lock, trace, contract) {
 }
 
 export function tightenedTicket(run, answers) {
-  const lines = [], open = [];
+  const lines = [], open = [], line = (d) => `- ${d.title ? `**${d.title}:** ` : ''}${d.rule}`;
   for (const q of run.questions) {
     const a = answers[q.id];
-    if (a) lines.push(`- **${q.title}:** ${a.choice ? q.options[a.choice].rule : a.custom}`);
+    const override = q.earlier && a && a.choice !== 'B' ? ` This overrides "${q.earlier.ticketSays}" above.` : '';
+    if (a) lines.push(line({ title: q.title, rule: (a.choice ? q.options[a.choice].rule : a.custom) + override }));
     else if (q.kind === 'ambiguity') open.push(`- ${q.question}`);
   }
-  return `${run.ticket.trim()}\n${lines.length ? `\n## Decisions\n\n${lines.join('\n')}\n` : ''}${open.length ? `\n## Still open\n\n${open.join('\n')}\n` : ''}`;
+  const earlier = (run.earlier ?? []).map(line);
+  return `${run.ticket.trim()}\n${earlier.length ? `\n## Decided earlier\n\n${earlier.join('\n')}\n` : ''}${lines.length ? `\n## Decisions\n\n${lines.join('\n')}\n` : ''}${open.length ? `\n## Still open\n\n${open.join('\n')}\n` : ''}`;
 }
 
 export function testFile(run, locks) {

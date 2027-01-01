@@ -32,6 +32,26 @@ Reply with JSON only:
 }
 "returns" mirrors the exact JSON returned: objects as objects, a list as a one-element array holding the record shape.`;
 
+export const recallPrompt = (ticket, decisions) => `${T(ticket)}
+${NOTE}
+
+This product already has decisions on record from earlier tickets. Work out which of them matter to this new ticket.
+
+<decisions>
+${J(decisions)}
+</decisions>
+
+- "applies": ids of decisions that someone building this ticket must know, because the ticket touches the same rule or could break it. Leave out decisions about unrelated parts of the product. When in doubt, include it.
+- "conflicts": decisions that cannot stay true if the ticket is built as written. Only when the ticket states it. Silence, a missing detail, or a new case the decision never covered is not a conflict. Never list the same id under "applies".
+- "ticketSays": the ticket's own words that clash with the decision, copied exactly, one short passage.
+- "newRule": the earlier decision rewritten to fit the ticket, as a full requirement. It replaces the old wording for good, so keep every part of the decision that the ticket does not contradict and change only the part it does. Add nothing that neither of them says.
+- "feature": the existing feature name this ticket belongs to, copied exactly from the decisions, or null if it is a different feature.
+
+Write title, question, whyItMatters and newRule for a non-technical client. The question asks neutrally whether to keep the earlier decision or change it.
+
+Reply with JSON only:
+{"feature":null,"applies":["D1"],"conflicts":[{"id":"D2","ticketSays":"...","newRule":"...","title":"3-7 words","question":"one direct question","whyItMatters":"one sentence on the concrete consequence of guessing wrong"}]}`;
+
 const contractFor = (c) => J({ title: c.title, start: c.start, fixture: c.fixture, actions: c.actions, queries: c.queries });
 
 export const buildPrompt = (ticket, contract) => `${T(ticket)}

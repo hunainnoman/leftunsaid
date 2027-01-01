@@ -1,8 +1,9 @@
-import { contractPrompt, buildPrompt, repairPrompt, scenarioPrompt, hunterPrompt, explainPrompt, assumptionsPrompt, challengerPrompt, reviewPrompt } from './prompts.js';
-import { checkContract, checkScenarios, checkQuestions, checkAssumptions, checkVerdicts, scenarioProblems } from './validate.js';
+import { recallPrompt, contractPrompt, buildPrompt, repairPrompt, scenarioPrompt, hunterPrompt, explainPrompt, assumptionsPrompt, challengerPrompt, reviewPrompt } from './prompts.js';
+import { checkRecall, checkContract, checkScenarios, checkQuestions, checkAssumptions, checkVerdicts, scenarioProblems } from './validate.js';
 import { extractCode } from './llm.js';
 import { runVersion } from './sandbox.js';
 import { findSplits } from './compare.js';
+import { tightenedTicket } from './lock.js';
 
 const SMOKE = [{ id: 'smoke', steps: [{ advance: { minutes: 1 } }] }];
 
@@ -66,7 +67,32 @@ async function challenge(client, planner, contract, usable, traces, items) {
   }));
 }
 
-export async function analyse({ ticket, agents, planner, client, onEvent = () => {} }) {
+/** Earlier decisions either settle something for this ticket, or clash with it and become a question. */
+async function recall(client, planner, ticket, decisions) {
+  const r = await client.askJson(planner, recallPrompt(ticket, decisions), checkRecall(ticket, decisions), 'recall');
+  const byId = (id) => { const { feature, title, rule } = decisions.find((d) => d.id === id); return { feature, title, rule }; };
+  return {
+    feature: r.feature ?? null,
+    earlier: decisions.filter((d) => r.applies.includes(d.id)).map((d) => byId(d.id)),
+    clashes: r.conflicts.map((c) => {
+      const d = byId(c.id);
+      return {
+        title: c.title, question: c.question, whyItMatters: c.whyItMatters, severity: 'high', kind: 'ambiguity', primary: null, splits: [],
+        earlier: { ...d, ticketSays: c.ticketSays },
+        options: { A: { label: 'Keep the earlier decision', rule: d.rule }, B: { label: 'Change it', rule: c.newRule } },
+      };
+    }),
+  };
+}
+
+export async function analyse({ ticket: original, decisions = [], agents, planner, client, onEvent = () => {} }) {
+  if (decisions.length) onEvent({ type: 'stage', name: `Comparing ${decisions.length} saved decision${decisions.length === 1 ? '' : 's'} with this ticket` });
+  const { feature, earlier, clashes } = decisions.length ? await recall(client, planner, original, decisions) : { feature: null, earlier: [], clashes: [] };
+  // Everyone works from the ticket plus what is already settled. Where they clash the ticket's words stand until the
+  // user decides, but the rest of that decision still counts, or its undisputed half would be asked again.
+  const settled = [...earlier, ...clashes.map((q) => ({ title: q.earlier.title, rule: q.options.B.rule }))];
+  const ticket = settled.length ? tightenedTicket({ ticket: original, earlier: settled, questions: [] }, {}) : original;
+
   onEvent({ type: 'stage', name: 'Designing a neutral test interface' });
   const contract = await client.askJson(planner, contractPrompt(ticket), checkContract, 'contract');
   contract.forcedAssumptions = (contract.forcedAssumptions ?? []).filter((x) => typeof x === 'string');
@@ -118,12 +144,12 @@ export async function analyse({ ticket, agents, planner, client, onEvent = () =>
   });
   const sharedAssumptions = unanimous.filter((x) => !x.proven).map(({ a }) => ({ assumption: a.current.rule, ask: a.question }));
 
-  const weight = (q) => (q.kind === 'defect' ? 10 : 0) + ['high', 'medium', 'low'].indexOf(q.severity);
-  const questions = [...explained.questions, ...proven.map((x) => x.question)]
+  const weight = (q) => (q.earlier ? -10 : 0) + (q.kind === 'defect' ? 10 : 0) + ['high', 'medium', 'low'].indexOf(q.severity);
+  const questions = [...clashes, ...explained.questions, ...proven.map((x) => x.question)]
     .sort((x, y) => weight(x) - weight(y)).map((q, i) => ({ ...q, id: `Q${i + 1}` }));
 
   return {
-    schema: 1, ticket, planner, createdAt: new Date().toISOString(), contract, versions, scenarios, traces,
+    schema: 1, ticket: original, feature: feature ?? contract.title, earlier, planner, createdAt: new Date().toISOString(), contract, versions, scenarios, traces,
     ...found, splits: [...found.splits, ...proven.map((x) => x.split)], challengers: proven.map((x) => x.challenger), questions, sharedAssumptions,
   };
 }

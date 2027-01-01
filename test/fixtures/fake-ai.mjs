@@ -17,6 +17,14 @@ const cancel = { act: 'cancel', input: {} }, look = { query: 'status', input: {}
 const out = (v) => console.log(typeof v === 'string' ? v : JSON.stringify(v));
 
 if (mode === 'fails') { console.error('quota exceeded'); process.exit(3); }
+else if (/already has decisions on record/.test(p)) {
+  const known = JSON.parse(/<decisions>\n([\s\S]*?)\n<\/decisions>/.exec(p)[1]), id = (re) => known.find((d) => re.test(d.rule))?.id;
+  const refund = /Give no refund/.test(p) && id(/refunds 500/);
+  out({
+    feature: known[0].feature, applies: [id(/Access/)].filter(Boolean),
+    conflicts: refund ? [{ id: refund, ticketSays: 'give  no refund', newRule: 'Cancelling never refunds.', title: 'Refund changes', question: 'Keep refunding?', whyItMatters: 'Money.' }] : [],
+  });
+}
 else if (/Design the neutral test interface/.test(p)) out({
   title: 'Cancel <b>plan</b></script>', start: '2030-01-01T00:00:00Z', fixture: {}, forcedAssumptions: ['One plan each. Contact someone@corp.com'],
   actions: [{ name: 'cancel', description: '', input: {} }],
@@ -24,7 +32,7 @@ else if (/Design the neutral test interface/.test(p)) out({
 });
 else if (/sharp QA lead/.test(p)) out({ scenarios: [{ title: 'Nothing happens', steps: [look] }] });
 else if (/find every rule where they behave differently/.test(p)) out({ scenarios: [{ title: 'Cancel, then look', steps: [cancel, look] }] });
-else if (/Find the opposite/.test(p)) out({ assumptions: [{
+else if (/Find the opposite/.test(p)) out({ assumptions: /Give no refund/.test(p) ? [] : [{
   title: 'Refund on cancelling', question: 'Is there a refund?', whyItMatters: 'Money.', severity: 'high',
   current: { label: 'No refund', rule: 'Cancelling gives no refund.' }, alternative: { label: 'Full refund', rule: 'Cancelling refunds 500.' },
   scenario: { title: 'Cancel twice, then look at money', steps: [cancel, { advance: { days: 30 } }, look] },

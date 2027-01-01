@@ -1,6 +1,6 @@
 {
   "name": "leftunsaid",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Finds what your ticket left unsaid before anyone builds it. A Claude Code plugin and command line tool.",
   "type": "module",
   "bin": {

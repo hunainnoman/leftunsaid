@@ -42,7 +42,8 @@ export function client(run, tightenedTicket, clientMessage) {
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
   const colorOf = (id) => COLORS[run.versions.findIndex((v) => v.id === id) % COLORS.length];
   const working = run.versions.filter((v) => !v.error);
-  const asks = run.questions.filter((q) => q.kind === 'ambiguity');
+  const asks = run.questions.filter((q) => q.kind === 'ambiguity' && !q.earlier);
+  const clashes = run.questions.filter((q) => q.earlier), all = [...clashes, ...asks], earlier = run.earlier || [];
   const bugs = run.questions.filter((q) => q.kind === 'defect');
   const silent = asks.filter((q) => q.unanimous).length;
   const splitOf = (q) => run.splits.find((s) => s.id === q.primary);
@@ -76,6 +77,7 @@ export function client(run, tightenedTicket, clientMessage) {
     }).join(' · ');
   };
   const evidence = (q) => {
+    if (q.earlier) return '<div class="ev"><h4>Decided earlier, for ' + esc(q.earlier.feature) + '</h4><div class="res"><div><p>' + esc(q.earlier.rule) + '</p></div></div><h4 style="margin-top:22px">This ticket says</h4><div class="res"><div><p>“' + esc(q.earlier.ticketSays) + '”</p></div></div></div>';
     const s = splitOf(q), sc = run.scenarios.find((x) => x.id === s.scenarioId);
     return '<div class="ev"><h4>' + esc(sc.title) + '</h4><ol>' + sc.steps.slice(0, s.step + 1).map((x) => '<li>' + stepText(x) + '</li>').join('') + '</ol><div class="res">' +
       s.groups.map((g) => '<div>' + dots(g.versions) + '<p>' + esc(result(s, g)) + '</p></div>').join('') + '</div></div>';
@@ -111,8 +113,8 @@ export function client(run, tightenedTicket, clientMessage) {
   const legend = '<p class="soft" style="display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;margin-top:20px">' + run.versions.map((v) => '<span style="display:inline-flex;gap:7px;align-items:center"><i class="dot" style="--c:' + colorOf(v.id) + '"></i>' + esc(v.id + ' ' + v.agent.replace(/^cmd:/, '')) + (v.error ? ' (failed)' : '') + '</span>').join('') + (silent ? '<span style="display:inline-flex;gap:7px;align-items:center"><i class="dot ghost"></i>the choice nobody made</span>' : '') + '</p>';
   const question = (q) => {
     const s = splitOf(q), chosen = (run.answers || {})[q.id] || {};
-    return '<article class="q" id="' + q.id + '"><div><p class="sev">' + q.id + ' · ' + (q.severity === 'high' ? '<b>high impact</b>' : esc(q.severity) + ' impact') + (q.unanimous ? ' · every version guessed the same' : '') + '</p><h3>' + esc(q.question) + '</h3><p class="soft">' + esc(q.whyItMatters) + '</p><fieldset><legend class="sev" style="padding:0">What should happen?</legend>' +
-      s.groups.map((g) => '<label class="opt"><input type="radio" name="' + q.id + '" value="' + g.key + '"' + (chosen.choice === g.key ? ' checked' : '') + '><div><b>' + esc(q.options[g.key].label) + '</b><span>' + esc(q.options[g.key].rule) + '</span></div>' + dots(g.versions) + '</label>').join('') +
+    return '<article class="q" id="' + q.id + '"><div><p class="sev">' + q.id + ' · ' + (q.earlier ? '<b>conflicts with an earlier decision</b>' : q.severity === 'high' ? '<b>high impact</b>' : esc(q.severity) + ' impact') + (q.unanimous ? ' · every version guessed the same' : '') + '</p><h3>' + esc(q.question) + '</h3><p class="soft">' + esc(q.whyItMatters) + '</p><fieldset><legend class="sev" style="padding:0">What should happen?</legend>' +
+      (s ? s.groups : [{ key: 'A' }, { key: 'B' }]).map((g) => '<label class="opt"><input type="radio" name="' + q.id + '" value="' + g.key + '"' + (chosen.choice === g.key ? ' checked' : '') + '><div><b>' + esc(q.options[g.key].label) + '</b><span>' + esc(q.options[g.key].rule) + '</span></div>' + (s ? dots(g.versions) : '') + '</label>').join('') +
       '<label class="opt"><input type="radio" name="' + q.id + '" value="custom"' + (chosen.custom ? ' checked' : '') + '><div><b>Something else</b><input type="text" id="' + q.id + '-text" aria-label="Your own rule" placeholder="Describe the rule" value="' + esc(chosen.custom || '') + '"></div></label></fieldset></div>' + evidence(q) + '</article>';
   };
   const matrix = (m) => '<div class="scroll"><table><thead><tr><th>Situation</th>' + working.map((v) => '<th>' + v.id + '</th>').join('') + '</tr></thead><tbody>' + run.scenarios.map((s) => '<tr><td>' + esc(s.title) + '</td>' + working.map((v) => { const c = m[s.id][v.id]; return '<td><span class="cell ' + (c ? 'c' + Math.min(c, 4) : '') + '">' + (c === null || c === undefined ? '×' : String.fromCharCode(65 + c)) + '</span></td>'; }).join('') + '</tr>').join('') + '</tbody></table></div>';
@@ -125,21 +127,23 @@ export function client(run, tightenedTicket, clientMessage) {
     const l = ver.locks, b = ver.agreementBefore;
     html += section('After answering, the versions were rebuilt', 'Same models, same situations. The only change was the decisions added to the ticket.', '<div class="proof"><div><p class="big"><i>' + pct(b.same, b.total) + ' →</i> ' + pct(ver.agreement.same, ver.agreement.total) + '</p><p class="soft">of situations handled identically by every version</p></div><div><p class="big"><i>' + pct(l.before[0], l.before[1]) + ' →</i> ' + pct(l.after[0], l.after[1]) + '</p><p class="soft">of checks on your decisions passed</p></div></div>' + (ver.updated.length ? '<details style="margin-top:28px"><summary>' + plural(ver.updated.length, 'check was', 'checks were') + ' updated and left out of this score</summary><p class="soft">Another answer changed the expected result. A reviewing AI chose between the old and new result without knowing which was which.</p><ul class="list">' + ver.updated.map((u) => '<li><b>' + esc(u.title) + '</b><span class="soft">' + esc(u.reason) + '</span></li>').join('') + '</ul></details>' : ''));
   }
+  if (clashes.length) html += section('This ticket conflicts with ' + plural(clashes.length, 'earlier decision', 'earlier decisions'), 'The versions were built the way the ticket says. An AI noticed these by reading, and each one quotes the ticket, but no code was run to prove it.', '<div style="margin-top:28px">' + clashes.map(question).join('') + '</div>');
   if (asks.length) html += section('Decide these before anyone builds it', '', '<div style="margin-top:28px">' + asks.map(question).join('') + '</div>');
+  if (earlier.length) html += section('Settled earlier, so not asked again', 'Every version was given these saved decisions along with the ticket.', '<ul class="list">' + earlier.map((d) => '<li><b>' + esc(d.rule) + '</b><span class="soft">' + esc(d.feature) + '</span></li>').join('') + '</ul>');
   if (run.sharedAssumptions.length) html += section('Also worth confirming', 'These look like silent guesses too, but a test version did not prove a difference. Treat them as an AI reading of the code, not a measured result.', '<ul class="list">' + run.sharedAssumptions.map((s) => '<li><b>' + esc(s.assumption) + '</b><span class="soft">' + esc(s.ask) + '</span></li>').join('') + '</ul>');
   if (run.contract.forcedAssumptions.length) html += section('What the comparison itself assumed', 'To compare the versions, they needed a common interface. It had to take these as given.', '<ul class="list">' + run.contract.forcedAssumptions.map((s) => '<li>' + esc(s) + '</li>').join('') + '</ul>');
   if (bugs.length || run.crashes.length) html += section('Judged to be mistakes, not open decisions', 'These versions differed because one of them got it wrong.', '<ul class="list">' + bugs.map((q) => '<li><b>' + esc(q.title) + '</b>' + splitOf(q).groups.map((g) => '<span class="soft" style="display:flex;gap:10px">' + dots(g.versions) + esc(q.options[g.key].rule) + '</span>').join('') + '</li>').join('') + run.crashes.map((c) => '<li><b>' + esc(c.version) + ' crashed</b><span class="soft">' + esc(run.scenarios.find((s) => s.id === c.scenarioId).title + ': ' + c.message) + '</span></li>').join('') + '</ul>');
   html += section('Every situation, every version', 'Versions with the same letter behaved identically from start to finish. A is the most common behaviour, which does not make it right.' + (ver ? ' This is the first round, before the decisions.' : ''), matrix(run.matrix));
   html += section('The versions', '', '<div style="margin-top:20px">' + run.versions.filter((v) => v.code).map((v) => '<details><summary>' + esc(v.id + ', built by ' + v.agent) + '</summary><pre>' + esc(v.code) + '</pre></details>').join('') + '</div>');
-  if (asks.length) html += '<aside class="bar"><div class="in"><p id="status" role="status"></p><button id="msg">Copy questions for client</button><button id="cmd">Copy answers</button><button id="dl" class="main">Download tightened ticket</button></div></aside>';
+  if (all.length) html += '<aside class="bar"><div class="in"><p id="status" role="status"></p><button id="msg">Copy questions for client</button><button id="cmd">Copy answers</button><button id="dl" class="main">Download tightened ticket</button></div></aside>';
   html += '<footer class="band soft" style="padding-block:0 40px"><div class="in">Made with leftunsaid. AI wrote the versions and the wording of the questions. Every difference shown here was found by running the code.</div></footer>';
   document.getElementById('app').innerHTML = html;
-  if (!asks.length) return;
+  if (!all.length) return;
 
   const $ = (id) => document.getElementById(id);
   const answers = () => {
     const out = {};
-    for (const q of asks) {
+    for (const q of all) {
       const r = document.querySelector('input[name="' + q.id + '"]:checked');
       if (!r) continue;
       const t = $(q.id + '-text').value.trim();
@@ -149,8 +153,10 @@ export function client(run, tightenedTicket, clientMessage) {
   };
   const refresh = () => {
     const ans = answers(), n = Object.keys(ans).length;
-    const left = working.filter((v) => Object.entries(ans).every(([id, x]) => x.choice && splitOf(asks.find((q) => q.id === id)).groups.find((g) => g.key === x.choice).versions.includes(v.id)));
-    $('status').textContent = !n ? 'Choose an answer for each question.' : n + ' of ' + asks.length + ' decided. ' + (left.length ? left.map((v) => v.id).join(', ') + (left.length === 1 ? ' matches' : ' match') + ' your choices so far.' : 'No version guessed everything you want.');
+    // The versions followed the ticket, so they match "change it" and never "keep the earlier decision".
+    const fits = (v, q, x) => x.choice && (q.earlier ? x.choice === 'B' : splitOf(q).groups.find((g) => g.key === x.choice).versions.includes(v.id));
+    const left = working.filter((v) => Object.entries(ans).every(([id, x]) => fits(v, all.find((q) => q.id === id), x)));
+    $('status').textContent = !n ? 'Choose an answer for each question.' : n + ' of ' + all.length + ' decided. ' + (left.length ? left.map((v) => v.id).join(', ') + (left.length === 1 ? ' matches' : ' match') + ' your choices so far.' : 'No version guessed everything you want.');
     $('dl').disabled = $('cmd').disabled = !n;
   };
   document.addEventListener('input', (e) => {

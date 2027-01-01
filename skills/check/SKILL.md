@@ -31,19 +31,22 @@ Look briefly at the parts of the codebase the ticket touches. Write `.leftunsaid
 
 Include only rules the code settles today that affect this ticket. No suggestions, no guesses, no secrets or personal data. This stops the tool asking about things that are already settled.
 
+Answers from earlier tickets are kept in `leftunsaid.decisions.md` in the project root. The tool reads that file itself: do not copy it into the ticket, and do not change it by hand unless the user asks.
+
 ## 3. Run it
 
 Run in the background, because it takes a few minutes, and wait to be notified:
 
 `leftunsaid .leftunsaid/tickets/<short-name>.md --json`
 
-It prints JSON with `run` (the folder used in every later step), `report`, and `questions`. If it fails, show the error. Running the same command again continues from where it stopped.
+It prints JSON with `run` (the folder used in every later step), `report`, `questions`, and `earlierDecisions` (saved rules that settled part of this ticket). If it fails, show the error. Running the same command again continues from where it stopped.
 
 ## 4. Ask the user
 
-Give one sentence with the number of open decisions and how many every version silently guessed the same way, and the path to the report. Then ask.
+Give one sentence with the number of open decisions and how many every version silently guessed the same way, and the path to the report. If `earlierDecisions` is not empty, list those rules briefly so the user can object to one that no longer holds. Then ask.
 
 - Use the AskUserQuestion tool, up to 4 questions at a time, `high` and `medium` first. Use each question's text, with one option per entry in `options`: its `label`, and its `rule` as the description. Do not mark any option as recommended. If they ask what you think, tell them, and why.
+- Ask questions with `conflictsWith` first. This ticket contradicts something decided earlier: show the earlier `rule` and the ticket's own words in `ticketSays`. A keeps the earlier decision, B changes it for good.
 - When `sameGuess` is true, say so in the question, for example "(every version assumed the first option)".
 - For `low` questions, list them briefly and ask once whether to go through them or leave them open.
 - If you cannot ask interactively, print every question with its lettered options and **stop there**, asking the user to reply with `/leftunsaid:decide` and their answers, for example:
